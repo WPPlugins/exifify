@@ -1,0 +1,117 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: EXIFify 1.0.0\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-06-07 08:32:58+0000\n"
+"PO-Revision-Date: 2026-06-07 08:32:58+0000\n"
+"Last-Translator: \n"
+"Language-Team: \n"
+"Language: \n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+"X-Generator: Quick Translate POT/PO/MO\n"
+
+msgid "EXIFify"
+msgstr ""
+
+msgid "One-click EXIF metadata stripping for your media library."
+msgstr ""
+
+msgid "Kasuga"
+msgstr ""
+
+msgid "EXIFify (Strip EXIF Metadata)"
+msgstr ""
+
+msgid "Scan & Strip"
+msgstr ""
+
+msgid "Auto-strip"
+msgstr ""
+
+msgid "Total images stripped"
+msgstr ""
+
+msgid "Run"
+msgstr ""
+
+msgid "Cancel"
+msgstr ""
+
+msgid "Scan all images in the media library and strip EXIF. Are you sure?"
+msgstr ""
+
+msgid "Scanning…"
+msgstr ""
+
+msgid "Stripped"
+msgstr ""
+
+msgid "Clean"
+msgstr ""
+
+msgid "Failed"
+msgstr ""
+
+msgid "Auto-stripped"
+msgstr ""
+
+msgid "Auto-strip failed"
+msgstr ""
+
+msgid "Pending"
+msgstr ""
+
+msgid "by auto"
+msgstr ""
+
+msgid "by manual"
+msgstr ""
+
+msgid "Unsupported file type"
+msgstr ""
+
+msgid "Auto-strip on upload"
+msgstr ""
+
+msgid "Do not auto-strip"
+msgstr ""
+
+msgid "Saving…"
+msgstr ""
+
+msgid "Saved. Takes effect on next upload."
+msgstr ""
+
+msgid "Save failed."
+msgstr ""
+
+msgid "Scans all images in the media library, strips EXIF from unprocessed images, marking them as Stripped, and marks images without EXIF as Clean."
+msgstr ""
+
+msgid "Network error."
+msgstr ""
+
+msgid "Error"
+msgstr ""
+
+msgid "✅ Done! (%d checked)"
+msgstr ""
+
+msgid "%d checked"
+msgstr ""
+
+msgid "Permission denied."
+msgstr ""
+
+msgid "Tools"
+msgstr ""
+
+msgid "After scanning, check the EXIF column in the %s."
+msgstr ""
+
+msgid "Media Library"
+msgstr ""
+

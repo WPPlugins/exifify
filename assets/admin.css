@@ -1,0 +1,342 @@
+/* Column width */
+
+.column-exifify_status {
+	width: 120px !important;
+	max-width: 120px !important;
+	text-align: left !important;
+	white-space: nowrap;
+}
+
+td.column-exifify_status {
+	padding-top: 4px !important;
+}
+
+.exifify-col-na {
+	color: #aaa;
+}
+
+.exifify-col-status {
+	display: block;
+	font-size: 12px;
+	font-weight: 600;
+	line-height: 1.0;
+	word-break: break-word;
+	white-space: normal;
+}
+
+td.column-exifify_status {
+	padding-top: 3px !important;
+}
+
+.exifify-col-ts {
+	display: block;
+	font-size: 10px;
+	color: #888;
+	line-height: 1.0;
+	word-break: break-all;
+	white-space: normal;
+	margin-top: 2px;
+}
+
+.exifify-col-auto {
+	display: block;
+	font-size: 10px;
+	color: #888;
+	line-height: 1.0;
+	margin-top: 1px;
+}
+
+/* Settings page */
+
+#exifify-wrap { max-width: 820px; }
+
+.exif-stats {
+	display: flex;
+	gap: 14px;
+	margin: 18px 0 24px;
+	flex-wrap: wrap;
+}
+
+.stat-card {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	background: #fff;
+	border: 1px solid #ddd;
+	border-radius: 8px;
+	padding: 10px 18px;
+	text-align: center;
+	min-width: 90px;
+	font-size: 12px;
+	font-weight: 600;
+}
+
+.stat-card.primary {
+	color: #0073aa;
+	border-color: #b8d9f0;
+	background: #fff;
+}
+
+.stat-num {
+	display: block;
+	font-size: 26px;
+	font-weight: 700;
+	line-height: 1.2;
+	margin-bottom: 4px;
+}
+
+.stat-label {
+	display: block;
+	font-size: 12px;
+}
+
+/* Toggle switch */
+
+.exif-toggle-row {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	flex-wrap: wrap;
+}
+
+.exif-toggle {
+	position: relative;
+	display: inline-block;
+	width: 48px;
+	height: 26px;
+	flex-shrink: 0;
+}
+
+.exif-toggle input[type="hidden"] { display: none; }
+
+.exif-toggle input[type="checkbox"] {
+	opacity: 0;
+	width: 0;
+	height: 0;
+	position: absolute;
+}
+
+.exif-toggle-slider {
+	position: absolute;
+	inset: 0;
+	background: #ccc;
+	border-radius: 26px;
+	cursor: pointer;
+	transition: background .25s;
+}
+
+.exif-toggle-slider::before {
+	content: '';
+	position: absolute;
+	width: 20px;
+	height: 20px;
+	left: 3px;
+	top: 3px;
+	background: #fff;
+	border-radius: 50%;
+	transition: transform .25s;
+	box-shadow: 0 1px 3px rgba(0,0,0,.3);
+}
+
+.exif-toggle input[type="checkbox"]:checked + .exif-toggle-slider {
+	background: #0073aa;
+}
+
+.exif-toggle input[type="checkbox"]:checked + .exif-toggle-slider::before {
+	transform: translateX(22px);
+}
+
+.exif-toggle-label {
+	font-size: 13px;
+	font-weight: 600;
+	color: #333;
+}
+
+/* Auto-removal counter */
+
+.exif-auto-counter {
+	display: inline-flex;
+	align-items: center;
+	gap: 5px;
+	background: #f0f6fb;
+	border: 1px solid #b8d9f0;
+	border-radius: 20px;
+	padding: 3px 12px;
+	font-size: 12px;
+	color: #0073aa;
+	white-space: nowrap;
+}
+
+.exif-auto-counter-icon { font-size: 13px; }
+
+.exif-auto-counter strong {
+	font-size: 14px;
+	font-weight: 700;
+}
+
+/* Progress bar */
+
+.exif-progress-bar-wrap {
+	background: #e0e0e0;
+	border-radius: 6px;
+	height: 18px;
+	width: 420px;
+	overflow: hidden;
+	max-width: 100%;
+}
+
+.exif-progress-bar {
+	background: #0073aa;
+	height: 100%;
+	width: 0%;
+	transition: width .3s;
+	border-radius: 6px;
+}
+
+/* Bulk process summary card (always visible) */
+
+.exif-bulk-summary {
+	display: flex;
+	gap: 12px;
+	margin-top: 14px;
+	flex-wrap: wrap;
+}
+
+.bulk-summary-card {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	min-width: 90px;
+	padding: 10px 18px;
+	border-radius: 8px;
+	font-size: 12px;
+	font-weight: 600;
+	border: 1px solid transparent;
+}
+
+.bulk-summary-card .bsc-num {
+	font-size: 26px;
+	font-weight: 700;
+	line-height: 1.2;
+	margin-bottom: 4px;
+}
+
+.bulk-summary-card.bulk-removed {
+	background: #edfaed;
+	color: #1a7f1a;
+	border-color: #b3e6b3;
+}
+
+.bulk-summary-card.bulk-skipped {
+	background: #f0f4ff;
+	color: #5b7bd5;
+	border-color: #c5d0f5;
+}
+
+.bulk-summary-card.bulk-already {
+	background: #f5f5f5;
+	color: #888;
+	border-color: #ddd;
+}
+
+.bulk-summary-card.bulk-failed {
+	background: #fdf0f0;
+	color: #c0392b;
+	border-color: #f5b7b1;
+}
+
+.exif-toggle-notice {
+	display: inline-block;
+	margin: 6px 0 0;
+	padding: 4px 10px;
+	background: #edfaed;
+	border: 1px solid #b3e6b3;
+	border-radius: 4px;
+	color: #1a7f1a;
+	font-size: 12px;
+}
+
+/* Bulk process button */
+
+#exifify-bulk-start {
+	display: inline-flex;
+	align-items: center;
+	gap: 8px;
+	padding: 4px 16px;
+	line-height: 1.4;
+	font-size: 16px;
+	font-weight: 700;
+	color: #fff !important;
+	background: linear-gradient(135deg, #1a7f37 0%, #116329 100%);
+	border: none;
+	border-radius: 6px;
+	box-shadow: 0 2px 6px rgba(26,127,55,.35), inset 0 1px 0 rgba(255,255,255,.15);
+	cursor: pointer;
+	transition: background .2s, box-shadow .2s, transform .1s;
+	vertical-align: middle;
+	text-shadow: 0 1px 2px rgba(0,0,0,.2);
+	letter-spacing: 0.02em;
+}
+
+#exifify-bulk-start::before {
+	content: '▶';
+	font-size: 10px;
+	opacity: .85;
+}
+
+#exifify-bulk-start:hover:not(:disabled) {
+	background: linear-gradient(135deg, #1e9640 0%, #145e2e 100%);
+	box-shadow: 0 4px 10px rgba(26,127,55,.4), inset 0 1px 0 rgba(255,255,255,.15);
+	transform: translateY(-1px);
+}
+
+#exifify-bulk-start:active:not(:disabled) {
+	transform: translateY(0);
+	box-shadow: 0 1px 3px rgba(26,127,55,.3);
+}
+
+#exifify-bulk-start:disabled {
+	background: linear-gradient(135deg, #8ab89a 0%, #6e9e7e 100%);
+	box-shadow: none;
+	cursor: not-allowed;
+}
+
+
+/* Confirmation dialog */
+
+#exifify-confirm-overlay {
+	position: fixed;
+	inset: 0;
+	background: rgba(0,0,0,.45);
+	z-index: 99999;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+}
+
+#exifify-confirm-box {
+	background: #fff;
+	border-radius: 10px;
+	padding: 28px 32px;
+	max-width: 400px;
+	width: 90%;
+	box-shadow: 0 8px 32px rgba(0,0,0,.18);
+	text-align: left;
+}
+
+#exifify-confirm-msg {
+	font-size: 14px;
+	margin: 0 0 20px;
+	line-height: 1.6;
+	color: #333;
+}
+
+.exif-confirm-buttons {
+	display: flex;
+	gap: 10px;
+	justify-content: center;
+}
+
+.exif-confirm-buttons .button {
+	min-width: 90px;
+}

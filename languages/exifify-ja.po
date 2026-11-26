@@ -1,0 +1,117 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: EXIFify 1.0.0\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-06-07 08:32:58+0000\n"
+"PO-Revision-Date: 2026-06-07 08:35:55+0000\n"
+"Last-Translator: Kasuga\n"
+"Language-Team: \n"
+"Language: ja\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=1; plural=0;\n"
+"X-Generator: Quick Translate POT/PO/MO\n"
+
+msgid "EXIFify"
+msgstr "EXIFify"
+
+msgid "One-click EXIF metadata stripping for your media library."
+msgstr "メディアライブラリの EXIF 情報をワンクリックで除去"
+
+msgid "Kasuga"
+msgstr "Kasuga"
+
+msgid "EXIFify (Strip EXIF Metadata)"
+msgstr "EXIFify (EXIF 情報の除去)"
+
+msgid "Scan & Strip"
+msgstr "スキャン＆除去"
+
+msgid "Auto-strip"
+msgstr "自動除去"
+
+msgid "Total images stripped"
+msgstr "除去済み総数"
+
+msgid "Run"
+msgstr "実行"
+
+msgid "Cancel"
+msgstr "キャンセル"
+
+msgid "Scan all images in the media library and strip EXIF. Are you sure?"
+msgstr "メディアライブラリ内のすべての画像をスキャンし、EXIF 情報を除去します。本当に実行しますか？"
+
+msgid "Scanning…"
+msgstr "スキャン中…"
+
+msgid "Stripped"
+msgstr "除去済み"
+
+msgid "Clean"
+msgstr "クリーン"
+
+msgid "Failed"
+msgstr "失敗"
+
+msgid "Auto-stripped"
+msgstr "自動除去済み"
+
+msgid "Auto-strip failed"
+msgstr "自動除去失敗"
+
+msgid "Pending"
+msgstr "保留中"
+
+msgid "by auto"
+msgstr "自動除去にて"
+
+msgid "by manual"
+msgstr "手動にて"
+
+msgid "Unsupported file type"
+msgstr "サポートされていないファイル形式"
+
+msgid "Auto-strip on upload"
+msgstr "アップロード時に自動除去"
+
+msgid "Do not auto-strip"
+msgstr "自動除去をしない"
+
+msgid "Saving…"
+msgstr "保存中…"
+
+msgid "Saved. Takes effect on next upload."
+msgstr "保存されました。次回のアップロード時に反映されます。"
+
+msgid "Save failed."
+msgstr "保存に失敗しました。"
+
+msgid "Scans all images in the media library, strips EXIF from unprocessed images, marking them as Stripped, and marks images without EXIF as Clean."
+msgstr "メディアライブラリ内のすべての画像をスキャンします。未処理の画像はEXIF情報を除去して「除去済み」とマークし、EXIF 情報がない画像は「クリーン」とマークします。結果はメディアライブラリの「EXIF」列で確認できます。"
+
+msgid "Network error."
+msgstr "ネットワークエラー"
+
+msgid "Error"
+msgstr "エラー"
+
+msgid "✅ Done! (%d checked)"
+msgstr "✅ 完了！（%d件確認済み）"
+
+msgid "%d checked"
+msgstr "%d件確認済み"
+
+msgid "Permission denied."
+msgstr "アクセスが拒否されました。"
+
+msgid "Tools"
+msgstr "ツール"
+
+msgid "After scanning, check the EXIF column in the %s."
+msgstr "スキャン後、%s の EXIF 列を確認してください。"
+
+msgid "Media Library"
+msgstr "メディアライブラリ"
+
