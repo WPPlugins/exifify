@@ -5,45 +5,68 @@ jQuery(function ($) {
 	var i18n    = exifify.i18n;
 
 	// ---------------------------------------------------------------
-	// Toggle: save immediately via AJAX
+	// Toggles: save immediately via AJAX
 	// ---------------------------------------------------------------
-	var toggling = false;
+	function bindToggle( cfg ) {
+		var toggling = false;
+		$( '#' + cfg.input ).on( 'change', function () {
+			if ( toggling ) return;
+			var on      = $( this ).is( ':checked' );
+			var $label  = $( '#' + cfg.label );
+			var $toggle = $( this );
+			var $notice = $( '#' + cfg.notice );
 
-	$('#exifify-toggle').on('change', function () {
-		if ( toggling ) return;
-		var on      = $(this).is(':checked');
-		var $label  = $('#exifify-toggle-label');
-		var $toggle = $(this);
-		var $notice = $('#exifify-toggle-notice');
-
-		toggling = true;
-		$label.text( i18n.toggleSaving );
-		$notice.stop(true, true).hide().text('');
-
-		$.post(exifify.ajaxUrl, {
-			action: 'exifify_toggle_auto',
-			nonce:  exifify.toggleNonce,
-			value:  on ? '1' : '0',
-		}, function (res) {
-			if ( res.success ) {
-				toggling = false;
-				$label.text( on ? i18n.toggleOn : i18n.toggleOff );
-				$notice.text( i18n.toggleSaved ).stop(true, true).fadeIn(300).delay(3000).fadeOut(400);
-			} else {
-				toggling = true;
-				$toggle.prop('checked', !on);
-				toggling = false;
-				$label.text( !on ? i18n.toggleOn : i18n.toggleOff );
-				$notice.text( i18n.toggleSaveFailed ).stop(true, true).fadeIn(300).delay(2000).fadeOut(400);
-			}
-		}).fail(function () {
 			toggling = true;
-			$toggle.prop('checked', !on);
-			toggling = false;
-			$label.text( !on ? i18n.toggleOn : i18n.toggleOff );
-			$notice.text( i18n.networkError ).stop(true, true).fadeIn(300).delay(2000).fadeOut(400);
-		});
-	});
+			$label.text( i18n.toggleSaving );
+			$notice.stop( true, true ).hide().text( '' );
+
+			$.post( exifify.ajaxUrl, {
+				action: 'exifify_toggle_option',
+				nonce:  exifify.toggleNonce,
+				option: cfg.option,
+				value:  on ? '1' : '0',
+			}, function ( res ) {
+				if ( res.success ) {
+					toggling = false;
+					$label.text( on ? cfg.onText : cfg.offText );
+					$notice.text( on ? cfg.savedText : ( cfg.savedTextOff || cfg.savedText ) ).stop( true, true ).fadeIn( 300 ).delay( 4000 ).fadeOut( 400 );
+				} else {
+					toggling = true;
+					$toggle.prop( 'checked', ! on );
+					toggling = false;
+					$label.text( ! on ? cfg.onText : cfg.offText );
+					$notice.text( i18n.toggleSaveFailed ).stop( true, true ).fadeIn( 300 ).delay( 2000 ).fadeOut( 400 );
+				}
+			} ).fail( function () {
+				toggling = true;
+				$toggle.prop( 'checked', ! on );
+				toggling = false;
+				$label.text( ! on ? cfg.onText : cfg.offText );
+				$notice.text( i18n.networkError ).stop( true, true ).fadeIn( 300 ).delay( 2000 ).fadeOut( 400 );
+			} );
+		} );
+	}
+
+	bindToggle( {
+		input:     'exifify-toggle',
+		label:     'exifify-toggle-label',
+		notice:    'exifify-toggle-notice',
+		option:    'auto_remove',
+		onText:    i18n.toggleOn,
+		offText:   i18n.toggleOff,
+		savedText: i18n.toggleSaved,
+	} );
+
+	bindToggle( {
+		input:     'exifify-toggle-iptc',
+		label:     'exifify-toggle-iptc-label',
+		notice:    'exifify-toggle-iptc-notice',
+		option:    'strip_iptc_xmp',
+		onText:    i18n.iptcOn,
+		offText:   i18n.iptcOff,
+		savedText: i18n.iptcSaved,
+		savedTextOff: i18n.iptcSavedOff,
+	} );
 
 	// ---------------------------------------------------------------
 	// Scan & Clean: confirm dialog then start

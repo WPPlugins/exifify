@@ -146,6 +146,58 @@ td.column-exifify_status {
 	transform: translateX(22px);
 }
 
+/* Compact toggle switch (modifier) */
+
+.exif-toggle.exif-toggle-small {
+	width: 36px;
+	height: 20px;
+}
+
+.exif-toggle-small .exif-toggle-slider {
+	border-radius: 20px;
+}
+
+.exif-toggle-small .exif-toggle-slider::before {
+	width: 14px;
+	height: 14px;
+	left: 3px;
+	top: 3px;
+}
+
+.exif-toggle-small input[type="checkbox"]:checked + .exif-toggle-slider::before {
+	transform: translateX(16px);
+}
+
+/* Bordered setting box */
+
+.exif-setting-box {
+	max-width: 720px;
+	margin: 16px 0;
+	padding: 12px 16px;
+	background: #fff;
+	border: 1px solid #c3c4c7;
+	border-radius: 6px;
+}
+
+.exif-setting-box .exif-toggle-row label {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	margin: 0;
+	cursor: pointer;
+	font-size: 14px;
+	font-weight: 600;
+}
+
+.exif-setting-box .description {
+	margin: 8px 0 0;
+	font-size: 13px;
+}
+
+.exif-setting-box .exif-toggle-notice {
+	margin-top: 8px;
+}
+
 .exif-toggle-label {
 	font-size: 13px;
 	font-weight: 600;
@@ -261,10 +313,10 @@ td.column-exifify_status {
 #exifify-bulk-start {
 	display: inline-flex;
 	align-items: center;
-	gap: 8px;
-	padding: 4px 16px;
+	gap: 10px;
+	padding: 8px 24px;
 	line-height: 1.4;
-	font-size: 16px;
+	font-size: 18px;
 	font-weight: 700;
 	color: #fff !important;
 	background: linear-gradient(135deg, #1a7f37 0%, #116329 100%);
@@ -280,7 +332,7 @@ td.column-exifify_status {
 
 #exifify-bulk-start::before {
 	content: '▶';
-	font-size: 10px;
+	font-size: 12px;
 	opacity: .85;
 }
 

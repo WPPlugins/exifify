@@ -1,9 +1,9 @@
 msgid ""
 msgstr ""
-"Project-Id-Version: EXIFify 1.0.0\n"
+"Project-Id-Version: EXIFify 1.1.0\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-06-07 08:32:58+0000\n"
-"PO-Revision-Date: 2026-06-07 08:35:55+0000\n"
+"POT-Creation-Date: 2026-12-21 03:40:09+0000\n"
+"PO-Revision-Date: 2026-12-21 03:40:18+0000\n"
 "Last-Translator: Kasuga\n"
 "Language-Team: \n"
 "Language: ja\n"
@@ -25,14 +25,11 @@ msgstr "Kasuga"
 msgid "EXIFify (Strip EXIF Metadata)"
 msgstr "EXIFify (EXIF 情報の除去)"
 
+msgid "Total stripping operations"
+msgstr "除去処理の累計回数"
+
 msgid "Scan & Strip"
 msgstr "スキャン＆除去"
-
-msgid "Auto-strip"
-msgstr "自動除去"
-
-msgid "Total images stripped"
-msgstr "除去済み総数"
 
 msgid "Run"
 msgstr "実行"
@@ -83,13 +80,28 @@ msgid "Saving…"
 msgstr "保存中…"
 
 msgid "Saved. Takes effect on next upload."
-msgstr "保存されました。次回のアップロード時に反映されます。"
+msgstr "保存されました。次回のアップロード時から反映されます。"
 
 msgid "Save failed."
 msgstr "保存に失敗しました。"
 
+msgid "Also strip IPTC / XMP"
+msgstr "IPTC / XMP も除去する"
+
+msgid "Keep IPTC / XMP"
+msgstr "IPTC / XMP は残す"
+
+msgid "Saved. Applies to new uploads. Run Scan & Strip to apply it to existing images."
+msgstr "保存されました。新規アップロードに反映されます。既存の画像に適用するには「スキャン＆除去」を実行してください。"
+
+msgid "Saved. IPTC and XMP will be kept from now on."
+msgstr "保存しました。今後は IPTC と XMP を保持します。"
+
+msgid "IPTC (caption, creator, copyright) and XMP (editing history, copies of camera and location data) are kept by default. Turn this on to remove them as well. Copyright information stored in these fields will also be removed."
+msgstr "IPTC（キャプション・作成者・著作権表示）と XMP（編集履歴、カメラ情報や位置情報の複製など）は、初期設定では残されます。オンにするとこれらも除去します。これらの項目に保存された著作権情報も削除される点にご注意ください。"
+
 msgid "Scans all images in the media library, strips EXIF from unprocessed images, marking them as Stripped, and marks images without EXIF as Clean."
-msgstr "メディアライブラリ内のすべての画像をスキャンします。未処理の画像はEXIF情報を除去して「除去済み」とマークし、EXIF 情報がない画像は「クリーン」とマークします。結果はメディアライブラリの「EXIF」列で確認できます。"
+msgstr "メディアライブラリ内のすべての画像をチェックし、未処理の画像からEXIF情報を削除して「削除済み」とします。EXIF情報が含まれていない画像は「クリーン」とします。"
 
 msgid "Network error."
 msgstr "ネットワークエラー"

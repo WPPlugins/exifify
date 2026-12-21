@@ -2,7 +2,7 @@
 /**
  * Plugin Name: EXIFify
  * Description: One-click EXIF metadata stripping for your media library.
- * Version: 1.0.0
+ * Version: 1.1.0
  * Author: Kasuga
  * License: GPL-2.0-or-later
  * License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -16,7 +16,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'EXIFIFY_VERSION', '1.0.0' );
+define( 'EXIFIFY_VERSION', '1.1.1' );
 define( 'EXIFIFY_DIR', plugin_dir_path( __FILE__ ) );
 define( 'EXIFIFY_URL', plugin_dir_url( __FILE__ ) );
 define( 'EXIFIFY_META_KEY', '_exifify_removed' );
@@ -27,6 +27,13 @@ define( 'EXIFIFY_META_KEY', '_exifify_removed' );
  * Handles EXIF detection, removal, media library integration, admin UI, and AJAX processing.
  */
 class EXIFify {
+	/**
+	 * Native strip results.
+	 */
+	private const STRIP_DONE   = 'removed';
+	private const STRIP_NONE   = 'none';
+	private const STRIP_FAILED = 'failed';
+
 	/**
 	 * Supported MIME types.
 	 *
@@ -65,13 +72,14 @@ class EXIFify {
 	 */
 	private function register_hooks() {
 		if ( $this->get_option( 'auto_remove', true ) ) {
-			add_filter( 'wp_generate_attachment_metadata', array( $this, 'after_generate_metadata' ), 10, 2 );
+			// Late priority so other plugins that touch uploaded files (watermark, optimisation) run first.
+			add_filter( 'wp_generate_attachment_metadata', array( $this, 'after_generate_metadata' ), 99, 2 );
 		}
 		add_filter( 'manage_media_columns', array( $this, 'add_media_column' ) );
 		add_action( 'manage_media_custom_column', array( $this, 'render_media_column' ), 10, 2 );
 		add_filter( 'manage_upload_sortable_columns', array( $this, 'sortable_media_column' ) );
 		add_action( 'wp_ajax_exifify_bulk', array( $this, 'ajax_bulk_process' ) );
-		add_action( 'wp_ajax_exifify_toggle_auto', array( $this, 'ajax_toggle_auto_remove' ) );
+		add_action( 'wp_ajax_exifify_toggle_option', array( $this, 'ajax_toggle_option' ) );
 		add_action( 'admin_menu', array( $this, 'add_admin_menu' ) );
 		add_action( 'admin_init', array( $this, 'register_settings' ) );
 		add_action( 'admin_enqueue_scripts', array( $this, 'enqueue_admin_scripts' ) );
@@ -91,7 +99,7 @@ class EXIFify {
 		$this->i18n_cache = array(
 			// Section titles.
 			'sectionTitle'     => __( 'EXIFify (Strip EXIF Metadata)', 'exifify' ),
-			'sectionTotal'     => __( 'Total images stripped', 'exifify' ),
+			'sectionTotal'     => __( 'Total stripping operations', 'exifify' ),
 			// Button / dialog.
 			'btnScan'          => __( 'Scan & Strip', 'exifify' ),
 			'btnRun'           => __( 'Run', 'exifify' ),
@@ -117,6 +125,11 @@ class EXIFify {
 			'toggleSaving'     => __( 'Saving…', 'exifify' ),
 			'toggleSaved'      => __( 'Saved. Takes effect on next upload.', 'exifify' ),
 			'toggleSaveFailed' => __( 'Save failed.', 'exifify' ),
+			'iptcOn'           => __( 'Also strip IPTC / XMP', 'exifify' ),
+			'iptcOff'          => __( 'Keep IPTC / XMP', 'exifify' ),
+			'iptcSaved'        => __( 'Saved. Applies to new uploads. Run Scan & Strip to apply it to existing images.', 'exifify' ),
+			'iptcSavedOff'     => __( 'Saved. IPTC and XMP will be kept from now on.', 'exifify' ),
+			'descIptc'         => __( 'IPTC (caption, creator, copyright) and XMP (editing history, copies of camera and location data) are kept by default. Turn this on to remove them as well. Copyright information stored in these fields will also be removed.', 'exifify' ),
 			// Description.
 			'descScan'         => __( 'Scans all images in the media library, strips EXIF from unprocessed images, marking them as Stripped, and marks images without EXIF as Clean.', 'exifify' ),
 			// Misc.
@@ -144,38 +157,236 @@ class EXIFify {
 	}
 
 	/**
-	 * Check whether a file contains EXIF metadata.
+	 * Whether IPTC / XMP removal is enabled (default: off).
+	 *
+	 * @return bool
+	 */
+	private function strip_iptc_xmp_enabled() {
+		return (bool) $this->get_option( 'strip_iptc_xmp', false );
+	}
+
+	/**
+	 * Check whether a file contains metadata that would be removed.
+	 *
+	 * EXIF is always checked. IPTC / XMP are checked only when that option is on.
 	 *
 	 * @param string $file Full path to the image file.
 	 * @param string $mime MIME type of the file.
 	 * @return bool
 	 */
-	private function has_exif( $file, $mime ) {
+	private function has_metadata( $file, $mime ) {
 		if ( ! file_exists( $file ) ) {
 			return false;
 		}
+		$ix = $this->strip_iptc_xmp_enabled();
 		switch ( $mime ) {
 			case 'image/jpeg':
 			case 'image/jpg':
-				return $this->jpeg_has_exif( $file );
+				return $this->jpeg_has_metadata( $file, $ix );
 			case 'image/png':
-				return $this->png_has_exif( $file );
+				return $this->png_has_metadata( $file, $ix );
 			case 'image/webp':
-				return $this->webp_has_exif( $file );
+				return $this->webp_has_metadata( $file, $ix );
 			default:
 				return false;
 		}
 	}
 
 	/**
-	 * JPEG: scan APP1 segment for Exif header.
-	 *
-	 * Direct PHP binary file I/O is intentional here - WP_Filesystem does not support low-level binary stream operations required for EXIF parsing.
+	 * Strip metadata with the native binary parsers (no re-encoding).
 	 *
 	 * @param string $file Full path to the image file.
+	 * @param string $mime MIME type.
+	 * @return string One of the STRIP_* constants.
+	 */
+	private function strip_with_native( $file, $mime ) {
+		switch ( $mime ) {
+			case 'image/jpeg':
+			case 'image/jpg':
+				return $this->jpeg_strip_metadata( $file );
+			case 'image/png':
+				return $this->png_strip_metadata( $file );
+			case 'image/webp':
+				return $this->webp_strip_metadata( $file );
+			default:
+				return self::STRIP_FAILED;
+		}
+	}
+
+	/**
+	 * Replace a file with its rewritten temporary copy, keeping the original permissions.
+	 *
+	 * @param string $tmp  Temporary file path.
+	 * @param string $file Destination file path.
 	 * @return bool
 	 */
-	private function jpeg_has_exif( $file ) {
+	private function replace_file( $tmp, $file ) {
+		$perms = fileperms( $file );
+		if ( false !== $perms ) {
+			chmod( $tmp, $perms & 0777 ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_chmod
+		}
+		if ( ! rename( $tmp, $file ) ) { // phpcs:ignore WordPress.WP.AlternativeFunctions.rename_rename
+			if ( file_exists( $tmp ) ) {
+				wp_delete_file( $tmp );
+			}
+			return false;
+		}
+		return true;
+	}
+
+	// ================================================================
+	// JPEG
+	// ================================================================
+
+	/**
+	 * JPEG: read the next marker, skipping fill bytes.
+	 *
+	 * Direct PHP binary file I/O is intentional throughout the native parsers - WP_Filesystem does not support low-level binary stream operations.
+	 *
+	 * @param resource $fp File pointer.
+	 * @return string|false One-byte marker code, or false at EOF.
+	 */
+	private function jpeg_read_marker( $fp ) {
+		while ( ! feof( $fp ) ) {
+			$byte = $this->read_bytes( $fp, 1 );
+			if ( false === $byte ) {
+				return false;
+			}
+			if ( "\xFF" !== $byte ) {
+				continue;
+			}
+			do {
+				$marker = $this->read_bytes( $fp, 1 );
+				if ( false === $marker ) {
+					return false;
+				}
+			} while ( "\xFF" === $marker );
+			if ( "\x00" === $marker ) {
+				continue;
+			}
+			return $marker;
+		}
+		return false;
+	}
+
+	/**
+	 * JPEG: whether a marker is followed by a length field.
+	 *
+	 * @param string $marker One-byte marker code.
+	 * @return bool
+	 */
+	private function jpeg_marker_has_length( $marker ) {
+		$code = ord( $marker );
+		return ! ( 0x01 === $code || ( $code >= 0xD0 && $code <= 0xD9 ) );
+	}
+
+	/**
+	 * JPEG: whether a header segment is one that should be removed.
+	 *
+	 * @param string $marker   One-byte marker code.
+	 * @param string $data     Start of the segment payload (at least the first 48 bytes).
+	 * @param int    $data_len Full payload length.
+	 * @param bool   $ix       Whether IPTC / XMP removal is enabled.
+	 * @return bool
+	 */
+	private function jpeg_segment_is_target( $marker, $data, $data_len, $ix ) {
+		if ( "\xE1" === $marker ) {
+			if ( 0 === strpos( $data, "Exif\x00\x00" ) ) {
+				// A block that only carries Orientation is what this plugin writes itself.
+				return ! $this->is_orientation_only_exif( $data, $data_len );
+			}
+			if ( $ix && ( 0 === strpos( $data, "http://ns.adobe.com/xap/1.0/\x00" ) || 0 === strpos( $data, "http://ns.adobe.com/xmp/extension/\x00" ) ) ) {
+				return true;
+			}
+			return false;
+		}
+		return $ix && "\xED" === $marker && 0 === strpos( $data, "Photoshop 3.0\x00" );
+	}
+
+	/**
+	 * Whether an Exif payload is the minimal Orientation-only block written by this plugin.
+	 *
+	 * @param string $data     Exif payload (starting with "Exif\0\0").
+	 * @param int    $data_len Full payload length.
+	 * @return bool
+	 */
+	private function is_orientation_only_exif( $data, $data_len ) {
+		if ( 32 !== $data_len || 32 !== strlen( $data ) ) {
+			return false;
+		}
+		if ( 0 !== strpos( $data, "Exif\x00\x00MM\x00\x2A\x00\x00\x00\x08\x00\x01\x01\x12\x00\x03\x00\x00\x00\x01\x00" ) ) {
+			return false;
+		}
+		$orientation = ord( $data[25] );
+		return $orientation >= 2 && $orientation <= 8 && "\x00\x00\x00\x00\x00\x00" === substr( $data, 26, 6 );
+	}
+
+	/**
+	 * Read the Orientation value (2-8) from an Exif payload.
+	 *
+	 * @param string $data Exif payload (starting with "Exif\0\0").
+	 * @return int Orientation 2-8, or 0 if absent / normal / unreadable.
+	 */
+	private function exif_orientation( $data ) {
+		$tiff = substr( $data, 6 );
+		if ( strlen( $tiff ) < 8 ) {
+			return 0;
+		}
+		$order = substr( $tiff, 0, 2 );
+		if ( 'II' === $order ) {
+			$short = 'v';
+			$long  = 'V';
+		} elseif ( 'MM' === $order ) {
+			$short = 'n';
+			$long  = 'N';
+		} else {
+			return 0;
+		}
+		$ifd = unpack( $long, substr( $tiff, 4, 4 ) )[1];
+		if ( $ifd < 8 || strlen( $tiff ) < $ifd + 2 ) {
+			return 0;
+		}
+		$count = unpack( $short, substr( $tiff, $ifd, 2 ) )[1];
+		for ( $i = 0; $i < $count; $i++ ) {
+			$pos = $ifd + 2 + ( $i * 12 );
+			if ( strlen( $tiff ) < $pos + 12 ) {
+				return 0;
+			}
+			if ( 0x0112 === unpack( $short, substr( $tiff, $pos, 2 ) )[1] ) {
+				if ( 3 !== unpack( $short, substr( $tiff, $pos + 2, 2 ) )[1] ) {
+					return 0;
+				}
+				$value = unpack( $short, substr( $tiff, $pos + 8, 2 ) )[1];
+				return ( $value >= 2 && $value <= 8 ) ? $value : 0;
+			}
+		}
+		return 0;
+	}
+
+	/**
+	 * Build a minimal APP1 Exif segment that carries only the Orientation tag.
+	 *
+	 * @param int $orientation Orientation value (2-8).
+	 * @return string
+	 */
+	private function orientation_exif_segment( $orientation ) {
+		return "\xFF\xE1\x00\x22"
+			. "Exif\x00\x00"
+			. "MM\x00\x2A\x00\x00\x00\x08"
+			. "\x00\x01"
+			. "\x01\x12\x00\x03\x00\x00\x00\x01"
+			. "\x00" . chr( $orientation ) . "\x00\x00"
+			. "\x00\x00\x00\x00";
+	}
+
+	/**
+	 * JPEG: scan the header segments for removable metadata.
+	 *
+	 * @param string $file Full path to the image file.
+	 * @param bool   $ix   Whether IPTC / XMP removal is enabled.
+	 * @return bool
+	 */
+	private function jpeg_has_metadata( $file, $ix ) {
 		$fp = $this->safe_fopen( $file, 'rb' );
 		if ( ! $fp ) {
 			return false;
@@ -186,49 +397,154 @@ class EXIFify {
 			return false;
 		}
 		$found = false;
-		while ( ! feof( $fp ) ) {
-			$byte = $this->read_bytes( $fp, 1 );
-			if ( false === $byte || "\xFF" !== $byte ) {
+		while ( true ) {
+			$marker = $this->jpeg_read_marker( $fp );
+			if ( false === $marker || "\xDA" === $marker || "\xD9" === $marker ) {
+				break;
+			}
+			if ( ! $this->jpeg_marker_has_length( $marker ) ) {
 				continue;
-			}
-			$marker = $this->read_bytes( $fp, 1 );
-			if ( false === $marker ) {
-				break;
-			}
-			if ( "\xDA" === $marker ) {
-				break;
 			}
 			$len_bytes = $this->read_bytes( $fp, 2 );
 			if ( false === $len_bytes ) {
 				break;
 			}
 			$data_len = unpack( 'n', $len_bytes )[1] - 2;
-			if ( "\xE1" === $marker && $data_len >= 6 ) {
-				$header = $this->read_bytes( $fp, 6 );
-				if ( false !== $header && "Exif\x00\x00" === $header ) {
-					$found = true;
+			if ( $data_len < 0 ) {
+				break;
+			}
+			$peek_len = min( $data_len, 48 );
+			$peek     = $peek_len > 0 ? fread( $fp, $peek_len ) : ''; // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fread
+			if ( $this->jpeg_segment_is_target( $marker, $peek, $data_len, $ix ) ) {
+				$found = true;
+				break;
+			}
+			if ( $data_len > $peek_len ) {
+				fseek( $fp, $data_len - $peek_len, SEEK_CUR );
+			}
+		}
+		fclose( $fp ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose
+		return $found;
+	}
+
+	/**
+	 * JPEG: rewrite header segments without re-encoding.
+	 *
+	 * Removes EXIF (APP1) and, when enabled, IPTC (APP13) and XMP (APP1).
+	 * The Orientation tag is kept in a minimal Exif block so the image still displays upright.
+	 *
+	 * @param string $file Full path to the image file.
+	 * @return string One of the STRIP_* constants.
+	 */
+	private function jpeg_strip_metadata( $file ) {
+		$ix = $this->strip_iptc_xmp_enabled();
+		if ( ! $this->jpeg_has_metadata( $file, $ix ) ) {
+			return self::STRIP_NONE;
+		}
+		$in = $this->safe_fopen( $file, 'rb' );
+		if ( ! $in ) {
+			return self::STRIP_FAILED;
+		}
+		$tmp = $file . '.exifify_tmp';
+		$out = $this->safe_fopen( $tmp, 'wb' );
+		if ( ! $out ) {
+			fclose( $in ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose
+			return self::STRIP_FAILED;
+		}
+		$ok  = false;
+		$soi = $this->read_bytes( $in, 2 );
+		if ( false !== $soi && "\xFF\xD8" === $soi ) {
+			fwrite( $out, "\xFF\xD8" ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fwrite
+			while ( true ) {
+				$marker = $this->jpeg_read_marker( $in );
+				if ( false === $marker ) {
 					break;
 				}
-				if ( $data_len > 6 ) {
-					fseek( $fp, $data_len - 6, SEEK_CUR );
+				if ( "\xDA" === $marker ) {
+					fwrite( $out, "\xFF\xDA" ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fwrite
+					$ok = false !== stream_copy_to_stream( $in, $out );
+					break;
 				}
-			} elseif ( $data_len > 0 ) {
-				fseek( $fp, $data_len, SEEK_CUR );
+				if ( ! $this->jpeg_marker_has_length( $marker ) ) {
+					fwrite( $out, "\xFF" . $marker ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fwrite
+					if ( "\xD9" === $marker ) {
+						$ok = true;
+						break;
+					}
+					continue;
+				}
+				$len_bytes = $this->read_bytes( $in, 2 );
+				if ( false === $len_bytes ) {
+					break;
+				}
+				$data_len = unpack( 'n', $len_bytes )[1] - 2;
+				if ( $data_len < 0 ) {
+					break;
+				}
+				$data = $data_len > 0 ? fread( $in, $data_len ) : ''; // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fread
+				if ( strlen( $data ) !== $data_len ) {
+					break;
+				}
+				if ( $this->jpeg_segment_is_target( $marker, $data, $data_len, $ix ) ) {
+					if ( "\xE1" === $marker && 0 === strpos( $data, "Exif\x00\x00" ) ) {
+						$orientation = $this->exif_orientation( $data );
+						if ( $orientation >= 2 ) {
+							fwrite( $out, $this->orientation_exif_segment( $orientation ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fwrite
+						}
+					}
+					continue;
+				}
+				fwrite( $out, "\xFF" . $marker . $len_bytes . $data ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fwrite
 			}
 		}
-		fclose( $fp ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose
-		return $found;
+		fclose( $in ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose
+		fclose( $out ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose
+		if ( ! $ok ) {
+			wp_delete_file( $tmp );
+			return self::STRIP_FAILED;
+		}
+		return $this->replace_file( $tmp, $file ) ? self::STRIP_DONE : self::STRIP_FAILED;
+	}
+
+	// ================================================================
+	// PNG
+	// ================================================================
+
+	/**
+	 * PNG: whether a chunk is one that should be removed.
+	 *
+	 * @param string $type Four-character chunk type.
+	 * @param string $peek Start of the chunk data (keyword for text chunks).
+	 * @param bool   $ix   Whether IPTC / XMP removal is enabled.
+	 * @return bool
+	 */
+	private function png_chunk_is_target( $type, $peek, $ix ) {
+		if ( 'eXIf' === $type ) {
+			return true;
+		}
+		if ( ! in_array( $type, array( 'tEXt', 'zTXt', 'iTXt' ), true ) ) {
+			return false;
+		}
+		$keywords = array( 'Raw profile type exif' );
+		if ( $ix ) {
+			$keywords = array_merge( $keywords, array( 'Raw profile type iptc', 'Raw profile type xmp', 'Raw profile type APP1', 'XML:com.adobe.xmp' ) );
+		}
+		foreach ( $keywords as $keyword ) {
+			if ( 0 === strpos( $peek, $keyword . "\x00" ) ) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	/**
-	 * PNG: scan for EXIf chunk.
-	 *
-	 * Direct PHP binary file I/O is intentional - WP_Filesystem does not support low-level binary stream operations required for EXIF parsing.
+	 * PNG: scan chunks for removable metadata.
 	 *
 	 * @param string $file Full path to the image file.
+	 * @param bool   $ix   Whether IPTC / XMP removal is enabled.
 	 * @return bool
 	 */
-	private function png_has_exif( $file ) {
+	private function png_has_metadata( $file, $ix ) {
 		$fp = $this->safe_fopen( $file, 'rb' );
 		if ( ! $fp ) {
 			return false;
@@ -236,7 +552,8 @@ class EXIFify {
 		$sig = $this->read_bytes( $fp, 8 );
 		if ( false === $sig || "\x89PNG\r\n\x1a\n" !== $sig ) {
 			fclose( $fp ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose
-			return false; }
+			return false;
+		}
 		$found = false;
 		while ( ! feof( $fp ) ) {
 			$len_bytes = $this->read_bytes( $fp, 4 );
@@ -248,315 +565,223 @@ class EXIFify {
 			if ( false === $chunk_type ) {
 				break;
 			}
-			if ( 'eXIf' === $chunk_type ) {
+			$peek_len = in_array( $chunk_type, array( 'tEXt', 'zTXt', 'iTXt' ), true ) ? min( $chunk_len, 40 ) : 0;
+			$peek     = $peek_len > 0 ? fread( $fp, $peek_len ) : ''; // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fread
+			if ( $this->png_chunk_is_target( $chunk_type, $peek, $ix ) ) {
 				$found = true;
-				break; }
-			if ( ( 'tEXt' === $chunk_type || 'iTXt' === $chunk_type ) && $chunk_len > 0 ) {
-				$read = min( $chunk_len, 512 );
-				$data = fread( $fp, $read ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fread
-				if ( false !== strpos( $data, 'Raw profile type exif' ) ) {
-					$found = true;
-					break; }
-				if ( $chunk_len > $read ) {
-					fseek( $fp, $chunk_len - $read, SEEK_CUR );
-				}
-			} else {
-				fseek( $fp, $chunk_len, SEEK_CUR );
+				break;
 			}
-			fseek( $fp, 4, SEEK_CUR );
 			if ( 'IEND' === $chunk_type ) {
 				break;
 			}
+			fseek( $fp, ( $chunk_len - $peek_len ) + 4, SEEK_CUR );
 		}
 		fclose( $fp ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose
 		return $found;
 	}
 
 	/**
-	 * WEBP: scan RIFF container for EXIF chunk.
-	 *
-	 * Direct PHP binary file I/O is intentional - WP_Filesystem does not support low-level binary stream operations required for EXIF parsing.
+	 * PNG: rewrite chunks without re-encoding.
 	 *
 	 * @param string $file Full path to the image file.
-	 * @return bool
+	 * @return string One of the STRIP_* constants.
 	 */
-	private function webp_has_exif( $file ) {
-		$fp = $this->safe_fopen( $file, 'rb' );
-		if ( ! $fp ) {
-			return false;
+	private function png_strip_metadata( $file ) {
+		$ix = $this->strip_iptc_xmp_enabled();
+		if ( ! $this->png_has_metadata( $file, $ix ) ) {
+			return self::STRIP_NONE;
 		}
-		$riff = $this->read_bytes( $fp, 4 );
-		if ( false === $riff || 'RIFF' !== $riff ) {
-			fclose( $fp ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose
-			return false;
-		}
-		fseek( $fp, 4, SEEK_CUR );
-		$webp = $this->read_bytes( $fp, 4 );
-		if ( false === $webp || 'WEBP' !== $webp ) {
-			fclose( $fp ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose
-			return false;
-		}
-		$found = false;
-		while ( ! feof( $fp ) ) {
-			$chunk_type = $this->read_bytes( $fp, 4 );
-			if ( false === $chunk_type ) {
-				break;
-			}
-			$size_bytes = $this->read_bytes( $fp, 4 );
-			if ( false === $size_bytes ) {
-				break;
-			}
-			$chunk_size = unpack( 'V', $size_bytes )[1];
-			if ( 'EXIF' === $chunk_type ) {
-				$found = true;
-				break;
-			}
-			fseek( $fp, $chunk_size + ( $chunk_size % 2 ), SEEK_CUR );
-		}
-		fclose( $fp ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose
-		return $found;
-	}
-
-	/**
-	 * Strip EXIF from a file without updating any attachment meta.
-	 *
-	 * @param string $file Full path to the image file.
-	 * @param string $mime MIME type.
-	 * @return bool
-	 */
-	private function strip_exif_file_only( $file, $mime ) {
-		if ( ! file_exists( $file ) || ! is_writable( $file ) ) { // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_is_writable
-			return false;
-		}
-		$engine = $this->attempt_strip( $file, $mime );
-		return ( false !== $engine && ! empty( $engine ) );
-	}
-
-	/**
-	 * Strip EXIF using the native binary parser (no re-encoding).
-	 *
-	 * @param string $file Full path to the image file.
-	 * @param string $mime MIME type.
-	 * @return bool
-	 */
-	private function strip_with_native( $file, $mime ) {
-		switch ( $mime ) {
-			case 'image/jpeg':
-			case 'image/jpg':
-				return $this->jpeg_strip_exif( $file );
-			case 'image/png':
-				return $this->png_strip_exif( $file );
-			case 'image/webp':
-				return $this->webp_strip_exif( $file );
-			default:
-				return false;
-		}
-	}
-
-	/**
-	 * JPEG: rewrite segments, no re-encoding.
-	 *
-	 * Direct PHP binary file I/O is intentional - WP_Filesystem does not support the binary stream operations required to rewrite image segments in-place.
-	 *
-	 * @param string $file Full path to the image file.
-	 * @return bool
-	 */
-	private function jpeg_strip_exif( $file ) {
-		$fp = $this->safe_fopen( $file, 'rb' );
-		if ( ! $fp ) {
-			return false;
-		}
-		$len_bytes = $this->read_bytes( $fp, 2 );
-		if ( false === $len_bytes || "\xFF\xD8" !== $len_bytes ) {
-			fclose( $fp ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose
-			return false; }
-		$segments = array();
-		$found    = false;
-		while ( ! feof( $fp ) ) {
-			$byte = $this->read_bytes( $fp, 1 );
-			if ( false === $byte || "\xFF" !== $byte ) {
-				continue;
-			}
-			$marker = $this->read_bytes( $fp, 1 );
-			if ( false === $marker ) {
-				break;
-			}
-			if ( "\xDA" === $marker ) {
-				$segments[] = "\xFF\xDA" . stream_get_contents( $fp );
-				break;
-			}
-			$len_bytes = $this->read_bytes( $fp, 2 );
-			if ( false === $len_bytes ) {
-				break;
-			}
-			$data_len = unpack( 'n', $len_bytes )[1] - 2;
-			$data     = $data_len > 0 ? fread( $fp, $data_len ) : ''; // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fread
-			if ( "\xE1" === $marker && strlen( $data ) >= 6 && "Exif\x00\x00" === substr( $data, 0, 6 ) ) {
-				$found = true;
-				continue;
-			}
-			$segments[] = "\xFF" . $marker . $len_bytes . $data;
-		}
-		fclose( $fp ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose
-		if ( false === $found ) {
-			return false;
+		$in = $this->safe_fopen( $file, 'rb' );
+		if ( ! $in ) {
+			return self::STRIP_FAILED;
 		}
 		$tmp = $file . '.exifify_tmp';
 		$out = $this->safe_fopen( $tmp, 'wb' );
 		if ( ! $out ) {
-			return false;
+			fclose( $in ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose
+			return self::STRIP_FAILED;
 		}
-		fwrite( $out, "\xFF\xD8" ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fwrite
-		foreach ( $segments as $seg ) {
-			fwrite( $out, $seg ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fwrite
-		}
-		if ( substr( end( $segments ), -2 ) !== "\xFF\xD9" ) {
-			fwrite( $out, "\xFF\xD9" ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fwrite
-		}
-		fclose( $out ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose
-		if ( ! rename( $tmp, $file ) ) { // phpcs:ignore WordPress.WP.AlternativeFunctions.rename_rename
-			if ( file_exists( $tmp ) ) {
-				wp_delete_file( $tmp );
+		$ok  = false;
+		$sig = $this->read_bytes( $in, 8 );
+		if ( false !== $sig && "\x89PNG\r\n\x1a\n" === $sig ) {
+			fwrite( $out, $sig ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fwrite
+			while ( true ) {
+				$len_bytes = $this->read_bytes( $in, 4 );
+				if ( false === $len_bytes ) {
+					break;
+				}
+				$chunk_len  = unpack( 'N', $len_bytes )[1];
+				$chunk_type = $this->read_bytes( $in, 4 );
+				if ( false === $chunk_type ) {
+					break;
+				}
+				$peek_len = in_array( $chunk_type, array( 'tEXt', 'zTXt', 'iTXt' ), true ) ? min( $chunk_len, 40 ) : 0;
+				$peek     = $peek_len > 0 ? fread( $in, $peek_len ) : ''; // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fread
+				if ( strlen( $peek ) !== $peek_len ) {
+					break;
+				}
+				$rest = ( $chunk_len - $peek_len ) + 4; // Remaining data plus CRC.
+				if ( $this->png_chunk_is_target( $chunk_type, $peek, $ix ) ) {
+					fseek( $in, $rest, SEEK_CUR );
+					continue;
+				}
+				fwrite( $out, $len_bytes . $chunk_type . $peek ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fwrite
+				if ( stream_copy_to_stream( $in, $out, $rest ) !== $rest ) {
+					break;
+				}
+				if ( 'IEND' === $chunk_type ) {
+					$ok = true;
+					break;
+				}
 			}
-			return false;
 		}
-		return true;
+		fclose( $in ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose
+		fclose( $out ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose
+		if ( ! $ok ) {
+			wp_delete_file( $tmp );
+			return self::STRIP_FAILED;
+		}
+		return $this->replace_file( $tmp, $file ) ? self::STRIP_DONE : self::STRIP_FAILED;
 	}
 
+	// ================================================================
+	// WebP
+	// ================================================================
+
 	/**
-	 * PNG: rewrite chunks, no re-encoding.
-	 *
-	 * Direct PHP binary file I/O is intentional - WP_Filesystem does not support the binary stream operations required to rewrite image chunks in-place.
+	 * WebP: list the RIFF chunks (type, size, data offset) without reading their data.
 	 *
 	 * @param string $file Full path to the image file.
-	 * @return bool
+	 * @return array|false List of array( type, size, offset ), or false if not a valid WebP.
 	 */
-	private function png_strip_exif( $file ) {
+	private function webp_scan( $file ) {
 		$fp = $this->safe_fopen( $file, 'rb' );
 		if ( ! $fp ) {
 			return false;
 		}
-		$sig = $this->read_bytes( $fp, 8 );
-		if ( false === $sig || "\x89PNG\r\n\x1a\n" !== $sig ) {
+		$filesize = filesize( $file );
+		$head     = $this->read_bytes( $fp, 12 );
+		if ( false === $head || 'RIFF' !== substr( $head, 0, 4 ) || 'WEBP' !== substr( $head, 8, 4 ) ) {
 			fclose( $fp ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose
 			return false;
 		}
 		$chunks = array();
-		$found  = false;
-		while ( ! feof( $fp ) ) {
-			$len_bytes = $this->read_bytes( $fp, 4 );
-			if ( false === $len_bytes ) {
+		$pos    = 12;
+		while ( $pos + 8 <= $filesize ) {
+			fseek( $fp, $pos );
+			$hdr = $this->read_bytes( $fp, 8 );
+			if ( false === $hdr ) {
 				break;
 			}
-			$chunk_len  = unpack( 'N', $len_bytes )[1];
-			$chunk_type = $this->read_bytes( $fp, 4 );
-			if ( false === $chunk_type ) {
-				break;
+			$size = unpack( 'V', substr( $hdr, 4, 4 ) )[1];
+			if ( $pos + 8 + $size > $filesize ) {
+				fclose( $fp ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose
+				return false; // Truncated / malformed.
 			}
-			$data = $chunk_len > 0 ? fread( $fp, $chunk_len ) : ''; // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fread
-			$crc  = $this->read_bytes( $fp, 4 );
-			if ( 'eXIf' === $chunk_type ) {
-				$found = true;
-				continue;
-			}
-			if ( ( 'tEXt' === $chunk_type || 'iTXt' === $chunk_type ) && false !== strpos( $data, 'Raw profile type exif' ) ) {
-				$found = true;
-				continue;
-			}
-			$chunks[] = $len_bytes . $chunk_type . $data . $crc;
-			if ( 'IEND' === $chunk_type ) {
-				break;
-			}
+			$chunks[] = array( substr( $hdr, 0, 4 ), $size, $pos + 8 );
+			$pos     += 8 + $size + ( $size % 2 );
 		}
 		fclose( $fp ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose
-		if ( false === $found ) {
+		return $chunks;
+	}
+
+	/**
+	 * WebP: scan for removable metadata chunks.
+	 *
+	 * @param string $file Full path to the image file.
+	 * @param bool   $ix   Whether IPTC / XMP removal is enabled.
+	 * @return bool
+	 */
+	private function webp_has_metadata( $file, $ix ) {
+		$chunks = $this->webp_scan( $file );
+		if ( false === $chunks ) {
 			return false;
 		}
-		$tmp = $file . '.exifify_tmp';
-		$out = $this->safe_fopen( $tmp, 'wb' );
-		if ( ! $out ) {
-			return false;
-		}
-		fwrite( $out, "\x89PNG\r\n\x1a\n" ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fwrite
 		foreach ( $chunks as $chunk ) {
-			fwrite( $out, $chunk ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fwrite
-		}
-		fclose( $out ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose
-		if ( ! rename( $tmp, $file ) ) { // phpcs:ignore WordPress.WP.AlternativeFunctions.rename_rename
-			if ( file_exists( $tmp ) ) {
-				wp_delete_file( $tmp );
+			if ( 'EXIF' === $chunk[0] || ( $ix && 'XMP ' === $chunk[0] ) ) {
+				return true;
 			}
-			return false;
 		}
-		return true;
+		return false;
 	}
 
 	/**
-	 * WEBP: rewrite RIFF chunks, recalculate container size.
-	 *
-	 * Direct PHP binary file I/O is intentional - WP_Filesystem does not support the binary stream operations required to rewrite RIFF container data.
+	 * WebP: rewrite RIFF chunks, recalculate the container size and fix the VP8X feature flags.
 	 *
 	 * @param string $file Full path to the image file.
-	 * @return bool
+	 * @return string One of the STRIP_* constants.
 	 */
-	private function webp_strip_exif( $file ) {
-		$fp = $this->safe_fopen( $file, 'rb' );
-		if ( ! $fp ) {
-			return false;
+	private function webp_strip_metadata( $file ) {
+		$ix     = $this->strip_iptc_xmp_enabled();
+		$chunks = $this->webp_scan( $file );
+		if ( false === $chunks ) {
+			return self::STRIP_FAILED;
 		}
-		$hdr = $this->read_bytes( $fp, 4 );
-		if ( false === $hdr || 'RIFF' !== $hdr ) {
-			fclose( $fp ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose
-			return false;
-		}
-		if ( false === $this->read_bytes( $fp, 4 ) ) {
-			fclose( $fp ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose
-			return false;
-		}
-		$webph = $this->read_bytes( $fp, 4 );
-		if ( false === $webph || 'WEBP' !== $webph ) {
-			fclose( $fp ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose
-			return false;
-		}
-		$chunks = array();
-		$found  = false;
-		while ( ! feof( $fp ) ) {
-			$chunk_type = $this->read_bytes( $fp, 4 );
-			if ( false === $chunk_type ) {
-				break;
-			}
-			$size_bytes = $this->read_bytes( $fp, 4 );
-			if ( false === $size_bytes ) {
-				break;
-			}
-			$chunk_size = unpack( 'V', $size_bytes )[1];
-			$padded     = $chunk_size + ( $chunk_size % 2 );
-			$data       = $padded > 0 ? fread( $fp, $padded ) : ''; // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fread
-			if ( 'EXIF' === $chunk_type ) {
-				$found = true;
+		$kept        = array();
+		$drop_exif   = false;
+		$drop_xmp    = false;
+		$body_length = 0;
+		foreach ( $chunks as $chunk ) {
+			if ( 'EXIF' === $chunk[0] ) {
+				$drop_exif = true;
 				continue;
 			}
-			$chunks[] = $chunk_type . pack( 'V', $chunk_size ) . substr( $data, 0, $chunk_size ) . ( 1 === $chunk_size % 2 ? "\x00" : '' );
-		}
-		fclose( $fp ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose
-		if ( false === $found ) {
-			return false;
-		}
-		$chunks_bin = implode( '', $chunks );
-		$tmp        = $file . '.exifify_tmp';
-		$out        = $this->safe_fopen( $tmp, 'wb' );
-		if ( ! $out ) {
-			return false;
-		}
-		fwrite( $out, 'RIFF' . pack( 'V', 4 + strlen( $chunks_bin ) ) . 'WEBP' . $chunks_bin ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fwrite
-		fclose( $out ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose
-		if ( ! rename( $tmp, $file ) ) { // phpcs:ignore WordPress.WP.AlternativeFunctions.rename_rename
-			if ( file_exists( $tmp ) ) {
-				wp_delete_file( $tmp );
+			if ( $ix && 'XMP ' === $chunk[0] ) {
+				$drop_xmp = true;
+				continue;
 			}
-			return false;
+			$kept[]       = $chunk;
+			$body_length += 8 + $chunk[1] + ( $chunk[1] % 2 );
 		}
-		return true;
+		if ( ! $drop_exif && ! $drop_xmp ) {
+			return self::STRIP_NONE;
+		}
+		$in = $this->safe_fopen( $file, 'rb' );
+		if ( ! $in ) {
+			return self::STRIP_FAILED;
+		}
+		$tmp = $file . '.exifify_tmp';
+		$out = $this->safe_fopen( $tmp, 'wb' );
+		if ( ! $out ) {
+			fclose( $in ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose
+			return self::STRIP_FAILED;
+		}
+		$ok = true;
+		fwrite( $out, 'RIFF' . pack( 'V', 4 + $body_length ) . 'WEBP' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fwrite
+		foreach ( $kept as $chunk ) {
+			list( $type, $size, $offset ) = $chunk;
+			fwrite( $out, $type . pack( 'V', $size ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fwrite
+			fseek( $in, $offset );
+			if ( 'VP8X' === $type && $size >= 10 ) {
+				$data = fread( $in, $size ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fread
+				if ( strlen( $data ) !== $size ) {
+					$ok = false;
+					break;
+				}
+				$flags = ord( $data[0] );
+				if ( $drop_exif ) {
+					$flags &= ~0x08;
+				}
+				if ( $drop_xmp ) {
+					$flags &= ~0x04;
+				}
+				$data[0] = chr( $flags );
+				fwrite( $out, $data ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fwrite
+			} elseif ( $size > 0 && stream_copy_to_stream( $in, $out, $size ) !== $size ) {
+				$ok = false;
+				break;
+			}
+			if ( 1 === $size % 2 ) {
+				fwrite( $out, "\x00" ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fwrite
+			}
+		}
+		fclose( $in ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose
+		fclose( $out ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose
+		if ( ! $ok ) {
+			wp_delete_file( $tmp );
+			return self::STRIP_FAILED;
+		}
+		return $this->replace_file( $tmp, $file ) ? self::STRIP_DONE : self::STRIP_FAILED;
 	}
 
 	/**
@@ -762,19 +987,26 @@ class EXIFify {
 	}
 
 	/**
-	 * Attempt EXIF stripping.
+	 * Attempt metadata stripping.
+	 *
+	 * The native parser is tried first. If it reports that there is nothing to remove,
+	 * no fallback runs, so files are never re-encoded needlessly.
 	 *
 	 * @param string $file File path.
 	 * @param string $mime MIME type.
-	 * @return string|false
+	 * @return string|false Engine name on success, STRIP_NONE if nothing needed removing, false on failure.
 	 */
 	private function attempt_strip( $file, $mime ) {
 		$method = $this->get_option( 'method', 'auto' );
 
 		// Native.
 		if ( in_array( $method, array( 'auto', 'native' ), true ) ) {
-			if ( $this->strip_with_native( $file, $mime ) ) {
+			$result = $this->strip_with_native( $file, $mime );
+			if ( self::STRIP_DONE === $result ) {
 				return 'native';
+			}
+			if ( self::STRIP_NONE === $result ) {
+				return self::STRIP_NONE;
 			}
 		}
 		// exiftool.
@@ -799,7 +1031,47 @@ class EXIFify {
 	}
 
 	/**
-	 * Mark an attachment as clean (no EXIF found).
+	 * Strip an additional file (generated size or unscaled original) only if it actually contains metadata.
+	 *
+	 * @param string $file Full path to the file.
+	 * @param string $mime MIME type of the file.
+	 * @return string|false Engine name on success, STRIP_NONE if nothing to do, false on failure.
+	 */
+	private function strip_extra_file( $file, $mime ) {
+		if ( ! $file || ! file_exists( $file ) || ! $this->is_supported( $mime ) ) {
+			return self::STRIP_NONE;
+		}
+		if ( ! $this->has_metadata( $file, $mime ) ) {
+			return self::STRIP_NONE;
+		}
+		if ( ! wp_is_writable( $file ) ) {
+			return false;
+		}
+		return $this->attempt_strip( $file, $mime );
+	}
+
+	/**
+	 * Strip the unscaled original that WordPress keeps next to a "-scaled" or "-rotated" main file.
+	 *
+	 * @param string $file     Full path to the main attached file.
+	 * @param array  $metadata Attachment metadata.
+	 * @return string|false Engine name on success, STRIP_NONE if nothing to do, false on failure.
+	 */
+	private function strip_original_image( $file, $metadata ) {
+		if ( empty( $metadata['original_image'] ) || ! is_string( $metadata['original_image'] ) ) {
+			return self::STRIP_NONE;
+		}
+		$original = trailingslashit( dirname( $file ) ) . wp_basename( $metadata['original_image'] );
+		if ( $original === $file || ! file_exists( $original ) ) {
+			return self::STRIP_NONE;
+		}
+		$check = wp_check_filetype( $original );
+		$mime  = ! empty( $check['type'] ) ? $check['type'] : '';
+		return $this->strip_extra_file( $original, $mime );
+	}
+
+	/**
+	 * Mark an attachment as clean (no removable metadata found).
 	 *
 	 * @param int         $attachment_id Attachment post ID.
 	 * @param string|null $removed_at    Timestamp string, or null.
@@ -813,6 +1085,7 @@ class EXIFify {
 			'engine'       => $engine,
 			'auto_removed' => (bool) $auto_removed,
 			'no_exif'      => true,
+			'ix'           => $this->strip_iptc_xmp_enabled(),
 		);
 		if ( $pre_cleaned ) {
 			$meta['pre_cleaned'] = true;
@@ -821,7 +1094,7 @@ class EXIFify {
 	}
 
 	/**
-	 * Mark an attachment as stripped (EXIF successfully removed).
+	 * Mark an attachment as stripped (metadata successfully removed).
 	 *
 	 * @param int    $attachment_id Attachment post ID.
 	 * @param string $engine        Engine that performed the strip.
@@ -835,12 +1108,13 @@ class EXIFify {
 				'removed_at'   => current_time( 'Y-m-d H:i:s' ),
 				'engine'       => sanitize_text_field( $engine ),
 				'auto_removed' => (bool) $auto,
+				'ix'           => $this->strip_iptc_xmp_enabled(),
 			)
 		);
 	}
 
 	/**
-	 * Mark an attachment as failed (EXIF removal unsuccessful).
+	 * Mark an attachment as failed (metadata removal unsuccessful).
 	 *
 	 * @param int $attachment_id Attachment post ID.
 	 */
@@ -852,6 +1126,7 @@ class EXIFify {
 				'removed_at' => null,
 				'engine'     => '',
 				'failed'     => true,
+				'ix'         => $this->strip_iptc_xmp_enabled(),
 			)
 		);
 	}
@@ -863,7 +1138,7 @@ class EXIFify {
 	 * @param bool       $auto          Auto mode.
 	 * @param bool       $is_upload     Upload context.
 	 * @param array|null $metadata      Metadata.
-	 * @return string
+	 * @return string 'removed', 'failed' or 'skipped'.
 	 */
 	private function process_attachment( $attachment_id, $auto = false, $is_upload = false, $metadata = null ) {
 		$attachment_id = absint( $attachment_id );
@@ -875,71 +1150,106 @@ class EXIFify {
 		if ( ! $file || ! $this->is_supported( $mime ) ) {
 			return 'skipped';
 		}
-
-		$existing = get_post_meta( $attachment_id, EXIFIFY_META_KEY, true );
-
-		if ( ! empty( $existing['no_exif'] ) || ! empty( $existing['failed'] ) ) {
-			return 'skipped';
+		if ( ! is_array( $metadata ) ) {
+			$metadata = wp_get_attachment_metadata( $attachment_id );
+		}
+		if ( ! is_array( $metadata ) ) {
+			$metadata = array();
 		}
 
-		if ( ! empty( $existing['removed_at'] ) ) {
-			if ( ! $this->has_exif( $file, $mime ) ) {
-				update_post_meta(
+		$ix_on    = $this->strip_iptc_xmp_enabled();
+		$existing = get_post_meta( $attachment_id, EXIFIFY_META_KEY, true );
+		$existing = is_array( $existing ) ? $existing : array();
+
+		// 1. The unscaled original. WordPress strips most metadata while scaling, so the
+		// "-scaled" main file can be clean while the original still carries everything.
+		$orig_engine = $this->strip_original_image( $file, $metadata );
+
+		// 2. The main file.
+		$assessed    = ! empty( $existing['no_exif'] ) || ! empty( $existing['failed'] ) || ! empty( $existing['removed_at'] );
+		$stale       = $assessed && $ix_on && empty( $existing['ix'] ); // Assessed before IPTC/XMP removal was turned on.
+		$main        = 'skipped';
+		$main_engine = '';
+		$sizes_due   = false;
+
+		// Always look at the file itself. The main file can be replaced after it was first
+		// assessed (e.g. a rotated or scaled copy added during or after upload), so an earlier
+		// "clean" or "removed" record must not stop metadata in the current file from being removed.
+		$has_meta = $this->has_metadata( $file, $mime );
+
+		if ( ! $has_meta && $assessed && ! $stale ) {
+			if ( empty( $existing['no_exif'] ) && empty( $existing['failed'] ) ) {
+				// Stripped earlier and now verified clean.
+				$this->mark_as_clean(
 					$attachment_id,
-					EXIFIFY_META_KEY,
-					array(
-						'removed_at'   => $existing['removed_at'],
-						'engine'       => isset( $existing['engine'] ) ? $existing['engine'] : '',
-						'auto_removed' => ! empty( $existing['auto_removed'] ),
-						'no_exif'      => true,
-					)
+					$existing['removed_at'],
+					isset( $existing['engine'] ) ? $existing['engine'] : '',
+					! empty( $existing['auto_removed'] )
 				);
 			}
-			return 'skipped';
-		}
-
-		if ( ! $this->has_exif( $file, $mime ) ) {
-			$this->mark_as_clean( $attachment_id, null, '', false, $is_upload );
-			return 'skipped';
-		}
-
-		$engine = $this->attempt_strip( $file, $mime );
-		if ( $engine ) {
-			update_option( 'exifify_count', absint( get_option( 'exifify_count', 0 ) ) + 1 );
-			$this->mark_as_stripped( $attachment_id, $engine, $auto );
-			if ( $auto ) {
-				update_option( 'exifify_auto_count', absint( get_option( 'exifify_auto_count', 0 ) ) + 1 );
-			}
-			$status = 'removed';
+		} elseif ( ! $has_meta ) {
+			$this->mark_as_clean(
+				$attachment_id,
+				isset( $existing['removed_at'] ) ? $existing['removed_at'] : null,
+				isset( $existing['engine'] ) ? $existing['engine'] : '',
+				! empty( $existing['auto_removed'] ),
+				$is_upload && ! $assessed
+			);
 		} else {
+			$sizes_due = true;
+			$engine    = $this->attempt_strip( $file, $mime );
+			if ( self::STRIP_NONE === $engine ) {
+				$this->mark_as_clean( $attachment_id, null, '', false, $is_upload );
+				$sizes_due = false;
+			} elseif ( $engine ) {
+				$main        = 'removed';
+				$main_engine = $engine;
+			} else {
+				$main = 'failed';
+			}
+		}
+
+		// 3. Generated sizes (only checked when the main file had metadata).
+		if ( $sizes_due && ! empty( $metadata['sizes'] ) && is_array( $metadata['sizes'] ) ) {
+			$dir = trailingslashit( dirname( $file ) );
+			foreach ( $metadata['sizes'] as $size ) {
+				$size_file = isset( $size['file'] ) ? wp_basename( $size['file'] ) : '';
+				if ( ! $size_file ) {
+					continue;
+				}
+				$size_mime = isset( $size['mime-type'] ) ? sanitize_mime_type( $size['mime-type'] ) : $mime;
+				$this->strip_extra_file( $dir . $size_file, $size_mime );
+			}
+		}
+
+		// 4. Result.
+		$orig_failed  = false === $orig_engine;
+		$orig_removed = ! $orig_failed && self::STRIP_NONE !== $orig_engine;
+
+		if ( 'failed' === $main || $orig_failed ) {
 			$this->mark_as_failed( $attachment_id );
 			if ( $auto ) {
 				update_option( 'exifify_auto_failed_count', absint( get_option( 'exifify_auto_failed_count', 0 ) ) + 1 );
 			}
-			$status = 'failed';
+			return 'failed';
 		}
 
-		if ( null === $metadata ) {
-			$metadata = wp_get_attachment_metadata( $attachment_id );
-		}
-		if ( ! empty( $metadata['sizes'] ) ) {
-			$upload_dir = wp_upload_dir();
-			$base_dir   = rtrim( $upload_dir['basedir'], '/\\' );
-			$file_path  = isset( $metadata['file'] ) ? $metadata['file'] : '';
-			$sub_dir    = trim( dirname( $file_path ), '/\\' );
-			foreach ( $metadata['sizes'] as $size ) {
-				$size_file = isset( $size['file'] ) ? sanitize_file_name( $size['file'] ) : '';
-				if ( ! $size_file ) {
-					continue;
-				}
-				$thumb = $base_dir . '/' . ( $sub_dir ? ( $sub_dir . '/' ) : '' ) . $size_file;
-				if ( file_exists( $thumb ) ) {
-					$this->strip_exif_file_only( $thumb, isset( $size['mime-type'] ) ? sanitize_mime_type( $size['mime-type'] ) : $mime );
-				}
+		if ( 'removed' === $main || $orig_removed ) {
+			$engine_used = $main_engine ? $main_engine : sanitize_text_field( $orig_engine );
+			update_option( 'exifify_count', absint( get_option( 'exifify_count', 0 ) ) + 1 );
+			if ( 'removed' === $main ) {
+				$this->mark_as_stripped( $attachment_id, $engine_used, $auto );
+			} else {
+				// Main file was already clean; only the original needed work.
+				$this->mark_as_clean( $attachment_id, current_time( 'Y-m-d H:i:s' ), $engine_used, $auto );
 			}
+			if ( $auto ) {
+				update_option( 'exifify_auto_count', absint( get_option( 'exifify_auto_count', 0 ) ) + 1 );
+			}
+			return 'removed';
 		}
 
-		return $status;
+		return 'skipped';
 	}
 
 	/**
@@ -1054,20 +1364,33 @@ class EXIFify {
 	}
 
 	/**
-	 * AJAX handler: toggle the auto-remove on upload setting.
+	 * AJAX handler: toggle one of the on/off settings.
 	 */
-	public function ajax_toggle_auto_remove() {
-		check_ajax_referer( 'exifify_toggle_auto', 'nonce' );
+	public function ajax_toggle_option() {
+		check_ajax_referer( 'exifify_toggle', 'nonce' );
 		if ( ! current_user_can( 'manage_options' ) ) {
 			wp_send_json_error( array( 'message' => esc_html__( 'Permission denied.', 'exifify' ) ) );
 			return;
 		}
-		$value               = isset( $_POST['value'] ) && '1' === sanitize_text_field( wp_unslash( $_POST['value'] ) );
-		$opts                = get_option( 'exifify_options', array() );
-		$opts['auto_remove'] = $value;
+		$allowed = array( 'auto_remove', 'strip_iptc_xmp' );
+		$option  = isset( $_POST['option'] ) ? sanitize_key( wp_unslash( $_POST['option'] ) ) : '';
+		if ( ! in_array( $option, $allowed, true ) ) {
+			wp_send_json_error( array( 'message' => esc_html__( 'Error', 'exifify' ) ) );
+			return;
+		}
+		$value = isset( $_POST['value'] ) && '1' === sanitize_text_field( wp_unslash( $_POST['value'] ) );
+		$opts  = get_option( 'exifify_options', array() );
+		$opts  = is_array( $opts ) ? $opts : array();
+
+		$opts[ $option ] = $value;
 		update_option( 'exifify_options', $opts );
 		$this->opts_cache = null;
-		wp_send_json_success( array( 'auto_remove' => $value ) );
+		wp_send_json_success(
+			array(
+				'option' => $option,
+				'value'  => $value,
+			)
+		);
 	}
 
 	/**
@@ -1100,9 +1423,19 @@ class EXIFify {
 		if ( ! is_array( $in ) ) {
 			$in = array();
 		}
+		// Keys missing from the input keep their current value (or the default) instead of being reset to false.
+		$current = get_option( 'exifify_options', array() );
+		$current = wp_parse_args(
+			is_array( $current ) ? $current : array(),
+			array(
+				'auto_remove'    => true,
+				'strip_iptc_xmp' => false,
+			)
+		);
 		return array(
-			'method'      => 'auto',
-			'auto_remove' => ! empty( $in['auto_remove'] ),
+			'method'         => 'auto',
+			'auto_remove'    => array_key_exists( 'auto_remove', $in ) ? ! empty( $in['auto_remove'] ) : (bool) $current['auto_remove'],
+			'strip_iptc_xmp' => array_key_exists( 'strip_iptc_xmp', $in ) ? ! empty( $in['strip_iptc_xmp'] ) : (bool) $current['strip_iptc_xmp'],
 		);
 	}
 
@@ -1125,7 +1458,7 @@ class EXIFify {
 			'exifify',
 			array(
 				'nonce'       => wp_create_nonce( 'exifify_bulk' ),
-				'toggleNonce' => wp_create_nonce( 'exifify_toggle_auto' ),
+				'toggleNonce' => wp_create_nonce( 'exifify_toggle' ),
 				'ajaxUrl'     => esc_url( admin_url( 'admin-ajax.php' ) ),
 				'i18n'        => $this->get_i18n(),
 			)
@@ -1156,9 +1489,26 @@ class EXIFify {
 		$auto_fail_count = absint( get_option( 'exifify_auto_failed_count', 0 ) );
 		$i18n            = $this->get_i18n();
 		$auto_on         = isset( $opts['auto_remove'] ) ? $opts['auto_remove'] : true;
+		$iptc_on         = isset( $opts['strip_iptc_xmp'] ) ? (bool) $opts['strip_iptc_xmp'] : false;
 		?>
 		<div class="wrap" id="exifify-wrap">
 			<h1><?php echo esc_html( $i18n['sectionTitle'] ); ?></h1>
+
+			<div id="exifify-iptc-setting" class="exif-setting-box">
+				<div class="exif-toggle-row">
+					<label for="exifify-toggle-iptc">
+						<span class="exif-toggle exif-toggle-small">
+							<input type="checkbox" id="exifify-toggle-iptc" <?php checked( $iptc_on ); ?>>
+							<span class="exif-toggle-slider"></span>
+						</span>
+						<span id="exifify-toggle-iptc-label">
+							<?php echo esc_html( $iptc_on ? $i18n['iptcOn'] : $i18n['iptcOff'] ); ?>
+						</span>
+					</label>
+				</div>
+				<p class="description"><?php echo esc_html( $i18n['descIptc'] ); ?></p>
+				<p id="exifify-toggle-iptc-notice" class="exif-toggle-notice" style="display:none;"></p>
+			</div>
 
 			<hr>
 			<h2>
@@ -1273,8 +1623,9 @@ register_activation_hook(
 			add_option(
 				'exifify_options',
 				array(
-					'method'      => 'auto',
-					'auto_remove' => true,
+					'method'         => 'auto',
+					'auto_remove'    => true,
+					'strip_iptc_xmp' => false,
 				)
 			);
 		}

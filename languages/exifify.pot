@@ -1,9 +1,9 @@
 msgid ""
 msgstr ""
-"Project-Id-Version: EXIFify 1.0.0\n"
+"Project-Id-Version: EXIFify 1.1.0\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-06-07 08:32:58+0000\n"
-"PO-Revision-Date: 2026-06-07 08:32:58+0000\n"
+"POT-Creation-Date: 2026-12-21 03:40:09+0000\n"
+"PO-Revision-Date: 2026-12-21 03:40:09+0000\n"
 "Last-Translator: \n"
 "Language-Team: \n"
 "Language: \n"
@@ -25,13 +25,10 @@ msgstr ""
 msgid "EXIFify (Strip EXIF Metadata)"
 msgstr ""
 
+msgid "Total stripping operations"
+msgstr ""
+
 msgid "Scan & Strip"
-msgstr ""
-
-msgid "Auto-strip"
-msgstr ""
-
-msgid "Total images stripped"
 msgstr ""
 
 msgid "Run"
@@ -86,6 +83,21 @@ msgid "Saved. Takes effect on next upload."
 msgstr ""
 
 msgid "Save failed."
+msgstr ""
+
+msgid "Also strip IPTC / XMP"
+msgstr ""
+
+msgid "Keep IPTC / XMP"
+msgstr ""
+
+msgid "Saved. Applies to new uploads. Run Scan & Strip to apply it to existing images."
+msgstr ""
+
+msgid "Saved. IPTC and XMP will be kept from now on."
+msgstr ""
+
+msgid "IPTC (caption, creator, copyright) and XMP (editing history, copies of camera and location data) are kept by default. Turn this on to remove them as well. Copyright information stored in these fields will also be removed."
 msgstr ""
 
 msgid "Scans all images in the media library, strips EXIF from unprocessed images, marking them as Stripped, and marks images without EXIF as Clean."
