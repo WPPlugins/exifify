@@ -57,17 +57,6 @@ jQuery(function ($) {
 		savedText: i18n.toggleSaved,
 	} );
 
-	bindToggle( {
-		input:     'exifify-toggle-iptc',
-		label:     'exifify-toggle-iptc-label',
-		notice:    'exifify-toggle-iptc-notice',
-		option:    'strip_iptc_xmp',
-		onText:    i18n.iptcOn,
-		offText:   i18n.iptcOff,
-		savedText: i18n.iptcSaved,
-		savedTextOff: i18n.iptcSavedOff,
-	} );
-
 	// ---------------------------------------------------------------
 	// Scan & Clean: confirm dialog then start
 	// ---------------------------------------------------------------

@@ -1,9 +1,9 @@
 msgid ""
 msgstr ""
-"Project-Id-Version: EXIFify 1.1.0\n"
+"Project-Id-Version: EXIFify 2.0.0\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-21 03:40:09+0000\n"
-"PO-Revision-Date: 2026-12-21 03:40:09+0000\n"
+"POT-Creation-Date: 2026-12-26 11:39:26+0000\n"
+"PO-Revision-Date: 2026-12-26 11:39:26+0000\n"
 "Last-Translator: \n"
 "Language-Team: \n"
 "Language: \n"
@@ -16,16 +16,16 @@ msgstr ""
 msgid "EXIFify"
 msgstr ""
 
-msgid "One-click EXIF metadata stripping for your media library."
+msgid "One-click image metadata stripping for your media library."
 msgstr ""
 
 msgid "Kasuga"
 msgstr ""
 
-msgid "EXIFify (Strip EXIF Metadata)"
+msgid "EXIFify (Strip Image Metadata)"
 msgstr ""
 
-msgid "Total stripping operations"
+msgid "Images cleaned"
 msgstr ""
 
 msgid "Scan & Strip"
@@ -37,7 +37,7 @@ msgstr ""
 msgid "Cancel"
 msgstr ""
 
-msgid "Scan all images in the media library and strip EXIF. Are you sure?"
+msgid "Scan all images in the media library and strip metadata? This cannot be undone."
 msgstr ""
 
 msgid "Scanning…"
@@ -70,6 +70,9 @@ msgstr ""
 msgid "Unsupported file type"
 msgstr ""
 
+msgid "Image metadata status"
+msgstr ""
+
 msgid "Auto-strip on upload"
 msgstr ""
 
@@ -85,22 +88,61 @@ msgstr ""
 msgid "Save failed."
 msgstr ""
 
-msgid "Also strip IPTC / XMP"
+msgid "How EXIFify removes metadata"
 msgstr ""
 
-msgid "Keep IPTC / XMP"
+msgid "EXIFify removes privacy-related metadata from JPEG, PNG and WebP images without re-encoding them, so image quality does not change. It processes the main file, the original upload and the generated sizes."
 msgstr ""
 
-msgid "Saved. Applies to new uploads. Run Scan & Strip to apply it to existing images."
+msgid "Removed"
 msgstr ""
 
-msgid "Saved. IPTC and XMP will be kept from now on."
+msgid "EXIF data that can identify you, your device, or where and when a photo was taken, including embedded thumbnails"
 msgstr ""
 
-msgid "IPTC (caption, creator, copyright) and XMP (editing history, copies of camera and location data) are kept by default. Turn this on to remove them as well. Copyright information stored in these fields will also be removed."
+msgid "XMP, IPTC, comments and other text information"
 msgstr ""
 
-msgid "Scans all images in the media library, strips EXIF from unprocessed images, marking them as Stripped, and marks images without EXIF as Clean."
+msgid "C2PA Content Credentials (the image can no longer be verified)"
+msgstr ""
+
+msgid "Data appended to an image, such as motion photo video"
+msgstr ""
+
+msgid "Kept so that images display correctly"
+msgstr ""
+
+msgid "Orientation, color profiles, resolution (JFIF and PNG), transparency and animation"
+msgstr ""
+
+msgid "The HDR gain map in JPEG images (not preserved in PNG or WebP)"
+msgstr ""
+
+msgid "Status"
+msgstr ""
+
+msgid "Metadata was removed."
+msgstr ""
+
+msgid "The latest scan found nothing to remove. A date shows that metadata was removed earlier."
+msgstr ""
+
+msgid "The file could not be processed, so its metadata may still be there. This can happen with damaged files, files that are not writable, or files over 50 MB."
+msgstr ""
+
+msgid "Please note"
+msgstr ""
+
+msgid "Removal cannot be undone. Keep your own copy of the originals."
+msgstr ""
+
+msgid "Information saved in the WordPress database (such as captions or camera details) are not removed."
+msgstr ""
+
+msgid "Other formats, such as GIF, AVIF and HEIC, are not processed."
+msgstr ""
+
+msgid "Cached or CDN copies may still contain the old data."
 msgstr ""
 
 msgid "Network error."
@@ -115,13 +157,16 @@ msgstr ""
 msgid "%d checked"
 msgstr ""
 
+msgid "Metadata"
+msgstr ""
+
 msgid "Permission denied."
 msgstr ""
 
 msgid "Tools"
 msgstr ""
 
-msgid "After scanning, check the EXIF column in the %s."
+msgid "After scanning, check the Metadata column in the %s."
 msgstr ""
 
 msgid "Media Library"

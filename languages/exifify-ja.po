@@ -1,9 +1,9 @@
 msgid ""
 msgstr ""
-"Project-Id-Version: EXIFify 1.1.0\n"
+"Project-Id-Version: EXIFify 2.0.0\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-21 03:40:09+0000\n"
-"PO-Revision-Date: 2026-12-21 03:40:18+0000\n"
+"POT-Creation-Date: 2026-12-26 11:39:26+0000\n"
+"PO-Revision-Date: 2026-12-26 11:39:37+0000\n"
 "Last-Translator: Kasuga\n"
 "Language-Team: \n"
 "Language: ja\n"
@@ -16,17 +16,17 @@ msgstr ""
 msgid "EXIFify"
 msgstr "EXIFify"
 
-msgid "One-click EXIF metadata stripping for your media library."
-msgstr "メディアライブラリの EXIF 情報をワンクリックで除去"
+msgid "One-click image metadata stripping for your media library."
+msgstr "メディアライブラリの画像メタデータをワンクリックで除去"
 
 msgid "Kasuga"
 msgstr "Kasuga"
 
-msgid "EXIFify (Strip EXIF Metadata)"
-msgstr "EXIFify (EXIF 情報の除去)"
+msgid "EXIFify (Strip Image Metadata)"
+msgstr "EXIFify (画像メタデータの除去)"
 
-msgid "Total stripping operations"
-msgstr "除去処理の累計回数"
+msgid "Images cleaned"
+msgstr "除去した画像の累計"
 
 msgid "Scan & Strip"
 msgstr "スキャン＆除去"
@@ -37,8 +37,8 @@ msgstr "実行"
 msgid "Cancel"
 msgstr "キャンセル"
 
-msgid "Scan all images in the media library and strip EXIF. Are you sure?"
-msgstr "メディアライブラリ内のすべての画像をスキャンし、EXIF 情報を除去します。本当に実行しますか？"
+msgid "Scan all images in the media library and strip metadata? This cannot be undone."
+msgstr "メディアライブラリのすべての画像をスキャンしてメタデータを除去しますか？この操作は元に戻せません。"
 
 msgid "Scanning…"
 msgstr "スキャン中…"
@@ -70,6 +70,9 @@ msgstr "手動にて"
 msgid "Unsupported file type"
 msgstr "サポートされていないファイル形式"
 
+msgid "Image metadata status"
+msgstr "画像メタデータの状態"
+
 msgid "Auto-strip on upload"
 msgstr "アップロード時に自動除去"
 
@@ -85,23 +88,62 @@ msgstr "保存されました。次回のアップロード時から反映され
 msgid "Save failed."
 msgstr "保存に失敗しました。"
 
-msgid "Also strip IPTC / XMP"
-msgstr "IPTC / XMP も除去する"
+msgid "How EXIFify removes metadata"
+msgstr "EXIFifyのメタデータ除去について"
 
-msgid "Keep IPTC / XMP"
-msgstr "IPTC / XMP は残す"
+msgid "EXIFify removes privacy-related metadata from JPEG, PNG and WebP images without re-encoding them, so image quality does not change. It processes the main file, the original upload and the generated sizes."
+msgstr "EXIFifyは、JPEG・PNG・WebPの画像を再エンコードせずに、プライバシーに関わるメタデータを除去します。画質は変わりません。メインの画像ファイル、アップロードした元画像、自動生成された各サイズの画像を処理します。"
 
-msgid "Saved. Applies to new uploads. Run Scan & Strip to apply it to existing images."
-msgstr "保存されました。新規アップロードに反映されます。既存の画像に適用するには「スキャン＆除去」を実行してください。"
+msgid "Removed"
+msgstr "除去するもの"
 
-msgid "Saved. IPTC and XMP will be kept from now on."
-msgstr "保存しました。今後は IPTC と XMP を保持します。"
+msgid "EXIF data that can identify you, your device, or where and when a photo was taken, including embedded thumbnails"
+msgstr "本人、機器、撮影した場所や日時の特定につながるEXIFデータ（埋め込みサムネイルを含む）"
 
-msgid "IPTC (caption, creator, copyright) and XMP (editing history, copies of camera and location data) are kept by default. Turn this on to remove them as well. Copyright information stored in these fields will also be removed."
-msgstr "IPTC（キャプション・作成者・著作権表示）と XMP（編集履歴、カメラ情報や位置情報の複製など）は、初期設定では残されます。オンにするとこれらも除去します。これらの項目に保存された著作権情報も削除される点にご注意ください。"
+msgid "XMP, IPTC, comments and other text information"
+msgstr "XMP、IPTC、コメントなどのテキスト情報"
 
-msgid "Scans all images in the media library, strips EXIF from unprocessed images, marking them as Stripped, and marks images without EXIF as Clean."
-msgstr "メディアライブラリ内のすべての画像をチェックし、未処理の画像からEXIF情報を削除して「削除済み」とします。EXIF情報が含まれていない画像は「クリーン」とします。"
+msgid "C2PA Content Credentials (the image can no longer be verified)"
+msgstr "C2PAコンテンツ認証情報（除去すると画像の編集履歴を検証できなくなります）"
+
+msgid "Data appended to an image, such as motion photo video"
+msgstr "画像ファイルの末尾に付加されたデータ（モーションフォトの動画など）"
+
+msgid "Kept so that images display correctly"
+msgstr "画像が正しく表示されるよう残すもの"
+
+msgid "Orientation, color profiles, resolution (JFIF and PNG), transparency and animation"
+msgstr "向き（Orientation）、カラープロファイル、解像度（JFIFとPNG）、透過、アニメーション"
+
+msgid "The HDR gain map in JPEG images (not preserved in PNG or WebP)"
+msgstr "JPEG画像に含まれるHDRゲインマップ（PNGやWebPでは保持されません）"
+
+msgid "Status"
+msgstr "ステータス"
+
+msgid "Metadata was removed."
+msgstr "メタデータを除去しました。"
+
+msgid "The latest scan found nothing to remove. A date shows that metadata was removed earlier."
+msgstr "前回のスキャンでは除去対象がありませんでした。日時がある場合は、以前に除去しています。"
+
+msgid "The file could not be processed, so its metadata may still be there. This can happen with damaged files, files that are not writable, or files over 50 MB."
+msgstr "ファイルを処理できなかったため、メタデータがまだ残っている可能性があります。ファイルが破損している場合や、書き込み権限がない場合、ファイルサイズが50MBを超えている場合に、このようなことが起こります。"
+
+msgid "Please note"
+msgstr "ご注意"
+
+msgid "Removal cannot be undone. Keep your own copy of the originals."
+msgstr "除去した情報は元に戻せません。元のファイルのコピーを手元に保管してください。"
+
+msgid "Information saved in the WordPress database (such as captions or camera details) are not removed."
+msgstr "WordPressのデータベースに保存された情報（キャプションやカメラ情報など）は除去されません。"
+
+msgid "Other formats, such as GIF, AVIF and HEIC, are not processed."
+msgstr "GIF、AVIF、HEICなどのその他の画像形式は処理されません。"
+
+msgid "Cached or CDN copies may still contain the old data."
+msgstr "キャッシュやCDNに保存されている画像のコピーには、古いデータが残っている可能性があります。"
 
 msgid "Network error."
 msgstr "ネットワークエラー"
@@ -115,14 +157,17 @@ msgstr "✅ 完了！（%d件確認済み）"
 msgid "%d checked"
 msgstr "%d件確認済み"
 
+msgid "Metadata"
+msgstr "メタデータ"
+
 msgid "Permission denied."
 msgstr "アクセスが拒否されました。"
 
 msgid "Tools"
 msgstr "ツール"
 
-msgid "After scanning, check the EXIF column in the %s."
-msgstr "スキャン後、%s の EXIF 列を確認してください。"
+msgid "After scanning, check the Metadata column in the %s."
+msgstr "スキャン後、%s のメタデータ列を確認してください。"
 
 msgid "Media Library"
 msgstr "メディアライブラリ"
